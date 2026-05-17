@@ -1,0 +1,128 @@
+---
+title: "Deploy RIPE Updater on Linux"
+description: "Install and run RIPE Updater directly on a Linux host using pip and gunicorn, without Docker. Includes a systemd unit file for production process supervision."
+---
+
+You can run RIPE Updater directly on a Linux host without Docker by installing its Python dependencies into a virtualenv and launching the application with gunicorn. This approach suits environments where container runtimes are unavailable or undesirable, such as bare-metal servers or existing virtualised infrastructure managed without containers.
+
+<Warning>
+  This approach requires you to manage updates, dependency upgrades, and process supervision manually. Docker is recommended for production deployments.
+</Warning>
+
+## Dependencies
+
+RIPE Updater requires **Python 3.8 or later**. The following packages are installed from `requirements.txt`:
+
+| Package | Version | Purpose |
+|---|---|---|
+| `flask` | 2.1.1 | Web framework and request handling |
+| `gunicorn` | 20.1.0 | WSGI HTTP server |
+| `requests` | 2.27.1 | HTTP client for RIPE DB and NetBox API calls |
+| `pynetbox` | 6.6.2 | NetBox API client |
+| `iso3166` | 2.0.2 | Country code lookup for prefix region mapping |
+| `boto3` | 1.21.44 | S3 client for optional backup storage |
+
+## Installation
+
+<Steps>
+  <Step title="Install Python 3.8 or later">
+    Confirm your Python version meets the minimum requirement:
+
+    ```bash
+    python3 --version
+    ```
+
+    On Debian/Ubuntu, install Python 3 if it is not already present:
+
+    ```bash
+    sudo apt-get update && sudo apt-get install -y python3 python3-pip python3-venv
+    ```
+
+    On RHEL/Rocky/AlmaLinux:
+
+    ```bash
+    sudo dnf install -y python3 python3-pip
+    ```
+  </Step>
+
+  <Step title="Install Python dependencies">
+    From the repository root, install all required packages:
+
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+    Using a virtualenv is strongly recommended to isolate RIPE Updater's dependencies from system packages:
+
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+    ```
+  </Step>
+
+  <Step title="Configure the application">
+    Configuration can be provided in two ways — choose whichever fits your workflow.
+
+    **Option A — environment variables (recommended)**
+
+    Export each variable before starting the server, or load them from a `.env` file with a tool such as `direnv`:
+
+    ```bash
+    export NETBOX_URL=https://netbox.local
+    export NETBOX_TOKEN=123456abcdef
+    export RIPE_MNT_PASSWORD=your-mnt-password
+    export DEFAULT_COUNTRY=DE
+    export RIPE_DB=TEST
+    ```
+
+    See the [environment variables reference](/configuration/environment-variables) for the full list of supported variables.
+
+    **Option B — configuration file**
+
+    Edit `ripeupdater/configuration.py` directly and set each value in the file. Environment variables take precedence over values in the configuration file when both are present.
+  </Step>
+
+  <Step title="Start the application">
+    Launch RIPE Updater with gunicorn:
+
+    ```bash
+    python -m gunicorn -b :80 -w 2 ripeupdater.main:app
+    ```
+
+    The service listens on port 80 with 2 worker processes. Adjust `-b` to change the bind address or port, and `-w` to change the worker count based on your available CPU cores.
+
+    <Note>
+      Binding to port 80 requires elevated privileges on most Linux systems. Either run the process as root (not recommended), use `CAP_NET_BIND_SERVICE`, or bind to a higher port (e.g., `:8080`) and place a reverse proxy in front.
+    </Note>
+  </Step>
+</Steps>
+
+## Running as a systemd service
+
+For production use, manage RIPE Updater with systemd so it starts automatically on boot and restarts after failures. Create a unit file at `/etc/systemd/system/ripe-updater.service`:
+
+```ini
+[Unit]
+Description=RIPE Updater
+After=network.target
+
+[Service]
+Type=simple
+User=ripeupdater
+WorkingDirectory=/opt/ripeupdater
+EnvironmentFile=/opt/ripeupdater/.env
+ExecStart=/opt/ripeupdater/.venv/bin/python -m gunicorn -b :8080 -w 2 ripeupdater.main:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable and start the service:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now ripe-updater
+sudo systemctl status ripe-updater
+```

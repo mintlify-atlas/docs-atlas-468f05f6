@@ -1,0 +1,80 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "RIPE Updater",
+  "projectDescription": "A Flask-based API bridge that listens for NetBox prefix webhooks and automatically creates, updates, or deletes INETNUM and INET6NUM objects in the RIPE database.",
+  "theme": "aspen",
+  "primaryColor": "#c87450",
+  "lightColor": "#3d3666",
+  "darkColor": "#b7a59a",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/linux",
+              "deployment/production"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment-variables",
+              "configuration/netbox-setup",
+              "configuration/templates"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/webhook-processing",
+              "features/backups",
+              "features/email-reporting"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/api-endpoints",
+              "reference/troubleshooting",
+              "reference/known-limitations"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Automatic INETNUM/INET6NUM creation and deletion via NetBox webhooks",
+    "Jinja-style JSON template system for RIPE object attributes",
+    "Overlap detection and safe resolution for conflicting RIPE DB entries",
+    "S3-compatible backup storage for overwritten or deleted RIPE objects",
+    "Email reporting for RIPE DB operation results",
+    "Support for both RIPE production and TEST databases",
+    "IPv4 and IPv6 prefix handling with configurable size limits",
+    "Country auto-detection from NetBox site/region hierarchy"
+  ],
+  "publicApiSurface": [
+    "GET /health — liveness check endpoint",
+    "POST /update — NetBox webhook receiver for prefix create/update/delete",
+    "GET /backups — list S3-backed RIPE object backups",
+    "GET /backup/<name> — retrieve a specific backup object",
+    "RipeObjectManager.push_object() — create or update a RIPE INET(6)NUM object",
+    "RipeObjectManager.delete_object() — remove a RIPE INET(6)NUM object",
+    "RipeObjectManager.generate_object() — build RIPE object payload from templates",
+    "ObjectBuilder — parse and extract data from a NetBox webhook payload",
+    "FetchData.org() — resolve LIR to RIPE organisation from NetBox aggregate",
+    "FetchData.country() — derive ISO 3166-1 alpha-2 country from NetBox site region",
+    "BackupManager — S3-backed RIPE object backup storage interface"
+  ]
+}

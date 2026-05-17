@@ -1,133 +1,38 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "RIPE Updater documentation"
+description: "RIPE Updater automates INETNUM and INET6NUM management in RIPE DB by processing NetBox prefix webhooks, keeping your IP registrations in sync automatically."
 ---
 
-## Setting up
+Welcome to the RIPE Updater documentation. RIPE Updater keeps your RIPE database registrations in sync with NetBox — automatically creating, updating, and deleting INETNUM and INET6NUM objects whenever prefixes change.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn what RIPE Updater does and how it fits into your infrastructure
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get RIPE Updater running and process your first webhook in minutes
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Docker deployment" icon="docker" href="/deployment/docker">
+    Deploy with Docker or docker-compose — the recommended approach
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Configuration reference" icon="gear" href="/configuration/environment-variables">
+    Every environment variable explained with defaults and examples
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Get started in four steps
 
-Everything you need to create world-class documentation.
-
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Make your content agent ready
-
-Make your docs work for humans and AI agents alike.
-
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Deploy RIPE Updater">
+    Pull the Docker image and create your `.env` file from the example. See [Docker deployment](/deployment/docker).
+  </Step>
+  <Step title="Configure connections">
+    Set your NetBox URL and token, RIPE maintainer password, and optionally S3 and SMTP settings. See [Environment variables](/configuration/environment-variables).
+  </Step>
+  <Step title="Set up NetBox">
+    Add the three required custom fields (`lir`, `ripe_report`, `ripe_template`) and create a webhook pointing to your RIPE Updater instance. See [NetBox setup](/configuration/netbox-setup).
+  </Step>
+  <Step title="Create templates">
+    Define your RIPE object attributes in JSON base templates and a templates index. Tag prefixes in NetBox with the right template and enable `ripe_report`. See [Templates](/configuration/templates).
+  </Step>
+</Steps>

@@ -1,0 +1,73 @@
+---
+title: "RIPE Updater: Automate RIPE DB from NetBox"
+description: "RIPE Updater bridges NetBox and the RIPE database, automatically managing INETNUM and INET6NUM objects when prefixes change in NetBox."
+---
+
+RIPE Updater is a Flask-based service that acts as an API bridge between [NetBox](https://github.com/netbox-community/netbox/) and the [RIPE database](https://apps.db.ripe.net/). When you create, update, or delete an IP prefix in NetBox, RIPE Updater automatically reflects those changes in your RIPE INETNUM and INET6NUM objects — eliminating manual DB updates and keeping your registration data accurate.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Deploy RIPE Updater and process your first webhook in minutes
+  </Card>
+  <Card title="Docker deployment" icon="docker" href="/deployment/docker">
+    Run RIPE Updater as a container with Docker or docker-compose
+  </Card>
+  <Card title="Environment variables" icon="gear" href="/configuration/environment-variables">
+    Configure connections to NetBox, RIPE DB, S3, and email
+  </Card>
+  <Card title="Templates" icon="file-code" href="/configuration/templates">
+    Define RIPE object attributes using JSON templates
+  </Card>
+</CardGroup>
+
+## How it works
+
+RIPE Updater listens for NetBox webhook events on the `/update` endpoint. When a prefix event arrives, it processes the change through a five-step pipeline:
+
+<Steps>
+  <Step title="Validate the webhook">
+    RIPE Updater authenticates the incoming request using the `Authorisation` header token, confirms the payload is a NetBox prefix event, and reads the `ripe_report` custom field to decide whether to create or delete.
+  </Step>
+  <Step title="Fetch data from NetBox">
+    The service queries the NetBox API to retrieve the prefix's parent aggregate (for the LIR), the site's parent region (for the country), and any other metadata needed to build a valid RIPE object.
+  </Step>
+  <Step title="Build the RIPE object from a template">
+    Using the `ripe_template` custom field set on the prefix, RIPE Updater merges your JSON base template with the fetched NetBox data to produce a fully-formed INETNUM or INET6NUM attribute set.
+  </Step>
+  <Step title="Create, update, or delete in RIPE DB">
+    The object is submitted to the RIPE REST API (production or TEST database). If overlapping entries exist, they are resolved before the write. Deletions remove the object and save a JSON backup.
+  </Step>
+  <Step title="Send an email report and save a backup">
+    If email reporting is enabled, RIPE Updater sends a summary of the operation. Any overwritten or deleted RIPE object is stored as a JSON snapshot in your configured S3 bucket and browsable at `/backups`.
+  </Step>
+</Steps>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Webhook-driven" icon="webhook">
+    Reacts to NetBox prefix create, update, and delete events in real time
+  </Card>
+  <Card title="Template system" icon="layer-group">
+    Compose RIPE object attributes from reusable JSON base templates
+  </Card>
+  <Card title="Overlap handling" icon="arrows-left-right">
+    Detects overlapping INET(6)NUM entries and safely resolves them
+  </Card>
+  <Card title="S3 backups" icon="cloud-arrow-up">
+    Stores JSON snapshots of every overwritten or deleted RIPE object
+  </Card>
+  <Card title="IPv4 and IPv6" icon="network-wired">
+    Handles both INETNUM (IPv4) and INET6NUM (IPv6) object types
+  </Card>
+  <Card title="TEST database support" icon="flask">
+    Validates your setup against the RIPE TEST database before going live
+  </Card>
+</CardGroup>
+
+## Requirements
+
+- **NetBox** 2.4 or later
+- **Python** 3.8 or later, or Docker
+- A RIPE maintainer account with write permissions to your INET(6)NUM objects
+- An S3-compatible storage endpoint (optional, for backups)

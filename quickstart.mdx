@@ -1,81 +1,175 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with RIPE Updater"
+description: "Go from zero to a working RIPE Updater: deploy with Docker, configure NetBox, create JSON templates, and verify against the RIPE TEST database in four steps."
 ---
 
-## Get started in three steps
+This guide walks you through deploying RIPE Updater, connecting it to your NetBox instance, setting up your first templates, and verifying that the system correctly processes a prefix webhook — all before touching your production RIPE database.
 
-Get your documentation site running locally and make your first customization.
+<Note>
+  RIPE Updater defaults to `RIPE_DB=TEST`, so every write goes to the RIPE TEST database until you explicitly change that variable. Run through this guide in TEST mode first to validate your templates safely.
+</Note>
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Deploy RIPE Updater">
+    Copy the example environment file and edit it with your credentials:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    cp .env.example .env
+    vi .env
+    ```
 
-### Step 2: Deploy your changes
+    The key variables to set before the first run are:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    | Variable | Description |
+    | --- | --- |
+    | `NETBOX_URL` | URL of your NetBox instance, e.g. `https://netbox.example.com` |
+    | `NETBOX_TOKEN` | NetBox API token with read access to prefixes, aggregates, regions, and sites |
+    | `RIPE_MNT_PASSWORD` | Password for your RIPE maintainer object |
+    | `DEFAULT_COUNTRY` | ISO 3166-1 alpha-2 fallback country code, e.g. `DE` |
+    | `UPDATE_TOKEN` | Optional shared secret that NetBox sends in the `Authorisation` header |
+    | `RIPE_DB` | Set to `TEST` (default) for initial testing, `RIPE` for production |
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    Start the container, mounting your local `templates/` directory:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    docker run \
+      -p 8000:80 \
+      -v "/home/user/ripe-updater/templates:/opt/ripeupdater/templates:ro" \
+      --env-file .env \
+      interdotlink/ripe-updater
+    ```
 
-### Step 3: Go live
+    <Tip>
+      Confirm the service is running by calling the health endpoint: `curl http://localhost:8000/health` — it returns `Ok` when ready.
+    </Tip>
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Configure NetBox">
+    RIPE Updater relies on three custom fields and one webhook in NetBox. Create them in **Customization → Custom Fields** and **Integrations → Webhooks**.
+
+    **Custom field: `lir`**
+    - Name: `lir`, Label: `LIR`
+    - Assigned model: `ipam → aggregates`
+    - Type: Selection — add one choice per LIR you manage
+    - Required: yes
+
+    **Custom field: `ripe_report`**
+    - Name: `ripe_report`, Label: `RIPE Report`
+    - Assigned model: `ipam → prefixes`
+    - Type: Boolean, Default: `false`
+    - Required: no
+
+    **Custom field: `ripe_template`**
+    - Name: `ripe_template`, Label: `RIPE Template`
+    - Assigned model: `ipam → prefixes`
+    - Type: Selection — add one choice per template you create in step 3
+    - Required: no
+
+    **Webhook**
+    - Name: `ripe-updater`, Enabled: yes
+    - Events: Create, Update, Delete
+    - HTTP Method: POST
+    - Payload URL: `http(s)://your-ripe-updater-host/update`
+    - Content Type: `application/json`
+    - Assigned model: `ipam | prefix`
+    - Additional header (if `UPDATE_TOKEN` is set): `Authorisation: Token YOURTOKEN`
+
+    <Note>
+      Your NetBox sites must have a country as a parent region. RIPE Updater uses the region hierarchy to determine the `country` attribute on the RIPE object. If no country can be resolved, it falls back to `DEFAULT_COUNTRY`.
+    </Note>
+  </Step>
+
+  <Step title="Create templates">
+    Templates are JSON files stored in the directory mounted at `/opt/ripeupdater/templates` (configured by `TEMPLATES_DIR`). You need two files to get started.
+
+    **`lir_org.json`** — maps each LIR name to a RIPE organisation object:
+
+    ```bash
+    cp templates/lir_org.example.json templates/lir_org.json
+    ```
+
+    Edit the file so each LIR choice you defined in NetBox maps to its organisation handle:
+
+    ```json
+    {
+      "templates": {
+        "lir_org": {
+          "de.examplelir1": "ORG-EIPB1-TEST"
+        }
+      }
+    }
+    ```
+
+    **Base template** — defines the INETNUM/INET6NUM attributes. Use the provided example as a starting point:
+
+    ```bash
+    cp templates/base_mycompany.example.json templates/base_mycompany.json
+    ```
+
+    Include an empty `org` entry so RIPE Updater fills the organisation from `lir_org.json` automatically:
+
+    ```json
+    {"org": ""}
+    ```
+
+    **`templates.json`** — maps template names (matching your `ripe_template` custom field choices) to base templates:
+
+    ```bash
+    cp templates/templates.example.json templates/templates.json
+    ```
+
+    Add an entry for each template:
+
+    ```json
+    {
+      "templates": {
+        "CLOUD-POOL": {
+          "attributes": [
+            {"descr": "MyCompany Cloud Pool"}
+          ],
+          "inherit": "base_mycompany.json"
+        }
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Test with a prefix">
+    With everything in place, trigger a test run against the RIPE TEST database:
+
+    1. In NetBox, find a prefix you want to test with.
+    2. Set `ripe_report` to **true** and choose a `ripe_template` value.
+    3. Save the prefix — NetBox fires the webhook to `/update`.
+    4. Check the RIPE Updater logs for a `204` response confirming the object was written.
+    5. Verify the object in the [RIPE TEST database](https://apps.db.ripe.net/) using your prefix.
+
+    To verify the service is healthy at any time:
+
+    ```bash
+    curl http://localhost:8000/health
+    ```
+
+    Once your TEST runs succeed, set `RIPE_DB=RIPE` in your `.env` file and restart the container to go live.
+
+    <Warning>
+      Setting a prefix with both `ripe_report=true` on a parent and its child prefixes will fail — RIPE DB only allows one level of prefixes below your aggregates. Disable `ripe_report` on either the parent or the children before enabling it on the other.
+    </Warning>
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Docker deployment" icon="docker" href="/deployment/docker">
+    Run with docker-compose and configure a production reverse proxy
+  </Card>
+  <Card title="Environment variables" icon="gear" href="/configuration/environment-variables">
+    Full reference for every configuration option
+  </Card>
+  <Card title="NetBox setup" icon="network-wired" href="/configuration/netbox-setup">
+    Detailed guide to custom fields, regions, and webhook configuration
+  </Card>
+  <Card title="Templates" icon="file-code" href="/configuration/templates">
+    Build complex RIPE objects with base templates and inheritance
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
